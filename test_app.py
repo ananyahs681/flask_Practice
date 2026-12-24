@@ -1,11 +1,24 @@
+import os
 import pytest
-from app import app, mongo
 from bson.objectid import ObjectId
+
+# Configure an isolated database before importing Flask.
+os.environ["MONGO_URI"] = os.getenv(
+    "TEST_MONGO_URI",
+    "mongodb://127.0.0.1:27018/test_student_db"
+)
+os.environ["SECRET_KEY"] = "test-only-secret-key"
+
+from app import app, mongo
+
+# Prevent destructive tests against the application database.
+if mongo.db is None or mongo.db.name != "test_student_db":
+    raise RuntimeError("Tests must use test_student_db")
+
 
 @pytest.fixture
 def client():
     app.config["TESTING"] = True
-    app.config["MONGO_URI"] = "mongodb://localhost:27017/test_student_db"  # test DB
     client = app.test_client()
 
     # Setup: clear and create test data
@@ -61,3 +74,28 @@ def test_delete_student(client):
     response = client.get(f'/delete/{student_id}', follow_redirects=True)
     assert response.status_code == 200
     assert b"Temp User" not in response.data
+
+
+def test_health_success(client):
+    response = client.get("/health")
+    assert response.status_code == 200
+    assert response.get_json()["status"] == "healthy"
+
+
+def test_health_failure(client, monkeypatch):
+    from pymongo.errors import ConnectionFailure
+
+    def failed_ping(*args, **kwargs):
+        raise ConnectionFailure("Simulated database failure")
+
+    monkeypatch.setattr(mongo.cx.admin.__class__,
+                        "command", failed_ping)
+
+    response = client.get("/health")
+    assert response.status_code == 503
+    assert response.get_json()["status"] == "unhealthy"
+
+
+def test_add_student_missing_fields(client):
+    response = client.post("/add", data={"name": "Incomplete"})
+    assert response.status_code == 400

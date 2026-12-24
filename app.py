@@ -1,3 +1,6 @@
+from flask import jsonify
+from pymongo import timeout
+from pymongo.errors import PyMongoError
 from flask import Flask, render_template, request, redirect, url_for
 from flask_pymongo import PyMongo
 from bson.objectid import ObjectId
@@ -12,9 +15,12 @@ app = Flask(__name__)
 app.config["MONGO_URI"] = os.getenv("MONGO_URI")
 app.secret_key = os.getenv("SECRET_KEY")
 
-# Use certifi CA bundle explicitly for cross-platform TLS reliability
-# (notably fixes common macOS certificate verification failures).
-mongo = PyMongo(app, tlsCAFile=certifi.where())
+# Configure MongoDB connectivity
+if (app.config["MONGO_URI"] or "").startswith("mongodb+srv://"):
+    mongo = PyMongo(app, tlsCAFile=certifi.where())
+else:
+    mongo = PyMongo(app)
+
 
 # Home page -> list students
 @app.route('/')
@@ -58,6 +64,24 @@ def update_student(student_id):
 def delete_student(student_id):
     mongo.db.students.delete_one({"_id": ObjectId(student_id)})
     return redirect(url_for('index'))
+
+
+# Application and database health check
+@app.route("/health", methods=["GET"])
+def health():
+    try:
+        with timeout(5):
+            mongo.cx.admin.command("ping")
+        return jsonify({
+            "status": "healthy",
+            "database": "connected"
+        }), 200
+    except PyMongoError:
+        return jsonify({
+            "status": "unhealthy",
+            "database": "unavailable"
+        }), 503
+
 
 if __name__ == '__main__':
     app.run(host="0.0.0.0", debug=True, port=5000)
