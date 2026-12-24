@@ -168,6 +168,6 @@ jobs:
           PIPELINE_STATUS: ${{ job.status }}
           STEPS_JSON: ${{ toJSON(steps) }}
           SMTP_USERNAME: ${{ secrets.SMTP_USERNAME }}
-          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
           EMAIL_TO: ${{ secrets.EMAIL_TO }}
         run: python3 deployment/notify.py

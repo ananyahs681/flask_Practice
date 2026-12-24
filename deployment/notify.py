@@ -1,7 +1,7 @@
 import os
 import json
-import smtplib
-import ssl
+import urllib.request
+import urllib.error
 from email.message import EmailMessage
 
 status = os.environ.get("PIPELINE_STATUS", "unknown")
@@ -75,18 +75,38 @@ Pipeline Run and Logs:
 This is an automated GitHub Actions notification.
 """)
 
-smtp_host = "smtp.gmail.com"
+payload = {
+    "sender": {
+        "name": "Flask CI/CD Pipeline",
+        "email": os.environ["SMTP_USERNAME"].strip()
+    },
+    "to": [
+        {"email": os.environ["EMAIL_TO"].strip()}
+    ],
+    "subject": str(message["Subject"]),
+    "textContent": message.get_content()
+}
 
-with smtplib.SMTP_SSL(
-    smtp_host,
-    465,
-    context=ssl.create_default_context(),
-    timeout=30,
-) as smtp:
-    smtp.login(
-        os.environ["SMTP_USERNAME"].strip(),
-        os.environ["SMTP_PASSWORD"].strip().replace(" ", ""),
-    )
-    smtp.send_message(message)
+api_url = "https" + "://" + "api.brevo.com/v3/smtp/email"
 
-print(f"{indicator} email notification sent successfully.")
+request = urllib.request.Request(
+    api_url,
+    data=json.dumps(payload).encode("utf-8"),
+    headers={
+        "api-key": os.environ["BREVO_API_KEY"].strip(),
+        "Content-Type": "application/json",
+        "Accept": "application/json"
+    },
+    method="POST"
+)
+
+try:
+    with urllib.request.urlopen(request, timeout=30) as response:
+        result = json.load(response)
+        print(f"Brevo HTTP status: {response.status}")
+        print(f"Message ID: {result.get('messageId')}")
+        print(f"{indicator} email notification accepted by Brevo.")
+except urllib.error.HTTPError as error:
+    print(f"Brevo API error: HTTP {error.code}")
+    print(error.read().decode("utf-8"))
+    raise SystemExit(1)
