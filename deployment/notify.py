@@ -84,8 +84,8 @@ with smtplib.SMTP_SSL(
     timeout=30,
 ) as smtp:
     smtp.login(
-        os.environ["SMTP_USERNAME"],
-        os.environ["SMTP_PASSWORD"],
+        os.environ["SMTP_USERNAME"].strip(),
+        os.environ["SMTP_PASSWORD"].strip().replace(" ", ""),
     )
     smtp.send_message(message)
 
