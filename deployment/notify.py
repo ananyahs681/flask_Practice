@@ -77,14 +77,12 @@ This is an automated GitHub Actions notification.
 
 smtp_host = "smtp.gmail.com"
 
-with smtplib.SMTP(
+with smtplib.SMTP_SSL(
     smtp_host,
-    587,
+    465,
+    context=ssl.create_default_context(),
     timeout=30,
 ) as smtp:
-    smtp.ehlo()
-    smtp.starttls(context=ssl.create_default_context())
-    smtp.ehlo()
     smtp.login(
         os.environ["SMTP_USERNAME"],
         os.environ["SMTP_PASSWORD"],
