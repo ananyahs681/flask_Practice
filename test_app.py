@@ -99,3 +99,7 @@ def test_health_failure(client, monkeypatch):
 def test_add_student_missing_fields(client):
     response = client.post("/add", data={"name": "Incomplete"})
     assert response.status_code == 400
+
+
+def test_intentional_pipeline_failure():
+    assert False, "Intentional failure to verify CI/CD quality gate"
